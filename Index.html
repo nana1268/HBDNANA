@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Happy Birthday Nana</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;500&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    .message {
+      position: fixed;
+      bottom: 13%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      color: #fff;
+      font-family: 'Montserrat', sans-serif;
+      font-weight: 300;
+      text-transform: uppercase;
+      font-size: clamp(0.85rem, 2.2vw, 1.35rem);
+      letter-spacing: 3px;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      text-shadow:
+        0 0 6px #fff,
+        0 0 14px #ff4da6,
+        0 0 28px #d946ef,
+        0 0 45px #a855f7;
+      animation: fadeInGlow 2.2s ease-out 1.4s forwards, neonPulse 2.4s ease-in-out 3.6s infinite;
+    }
+
+    @keyframes fadeInGlow {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 12px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    @keyframes neonPulse {
+      0%, 100% {
+        text-shadow:
+          0 0 6px #fff,
+          0 0 14px #ff4da6,
+          0 0 28px #d946ef,
+          0 0 45px #a855f7;
+      }
+      50% {
+        text-shadow:
+          0 0 8px #fff,
+          0 0 20px #ff77bc,
+          0 0 38px #e879f9,
+          0 0 60px #c084fc;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="heartCanvas"></canvas>
+  <div class="message">Happy Birthday Nana</div>
+
+  <script>
+    const canvas = document.getElementById("heartCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let width, height;
+    const rand = Math.random;
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    function heartPosition(rad) {
+      return [
+        Math.pow(Math.sin(rad), 3),
+        -(
+          15 * Math.cos(rad) -
+          5 * Math.cos(2 * rad) -
+          2 * Math.cos(3 * rad) -
+          Math.cos(4 * rad)
+        )
+      ];
+    }
+
+    function scaleAndTranslate(pos, sx, sy, dx, dy) {
+      return [dx + pos[0] * sx, dy + pos[1] * sy];
+    }
+
+    const pointsOrigin = [];
+    const dr = 0.1;
+    for (let i = 0; i < Math.PI * 2; i += dr) {
+      pointsOrigin.push(scaleAndTranslate(heartPosition(i), 210, 13, 0, 0));
+    }
+    for (let i = 0; i < Math.PI * 2; i += dr) {
+      pointsOrigin.push(scaleAndTranslate(heartPosition(i), 150, 9, 0, 0));
+    }
+    for (let i = 0; i < Math.PI * 2; i += dr) {
+      pointsOrigin.push(scaleAndTranslate(heartPosition(i), 90, 5, 0, 0));
+    }
+
+    const heartPointsCount = pointsOrigin.length;
+    const targetPoints = [];
+
+    function pulse(kx, ky) {
+      for (let i = 0; i < pointsOrigin.length; i++) {
+        targetPoints[i] = [
+          kx * pointsOrigin[i][0] + width / 2,
+          ky * pointsOrigin[i][1] + height / 2.35
+        ];
+      }
+    }
+
+    const traceCount = 45;
+    const e = [];
+
+    for (let i = 0; i < heartPointsCount; i++) {
+      const x = rand() * width;
+      const y = rand() * height;
+      const hue = ~~(275 + rand() * 60);
+
+      e[i] = {
+        vx: 0,
+        vy: 0,
+        R: 2,
+        speed: rand() * 5 + 1.5,
+        q: ~~(rand() * heartPointsCount),
+        D: 2 * (i % 2) - 1,
+        force: 0.2 * rand() + 0.7,
+        f:
+          "hsla(" +
+          hue +
+          "," +
+          ~~(30 * rand() + 70) +
+          "%," +
+          ~~(35 * rand() + 45) +
+          "%,.3)",
+        trace: []
+      };
+
+      for (let k = 0; k < traceCount; k++) {
+        e[i].trace[k] = { x: x, y: y };
+      }
+    }
+
+    const config = {
+      traceK: 0.4,
+      timeDelta: 0.012
+    };
+
+    let time = 0;
+
+    function animate() {
+      const n = -Math.cos(time);
+      pulse((1 + n) * 0.5, (1 + n) * 0.5);
+      time += ((Math.sin(time)) < 0 ? 9 : 1.2) * config.timeDelta;
+
+      ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+      ctx.fillRect(0, 0, width, height);
+
+      for (let i = 0; i < heartPointsCount; i++) {
+        const u = e[i];
+        const q = targetPoints[u.q];
+        let dx = u.trace[0].x - q[0];
+        let dy = u.trace[0].y - q[1];
+        const length = Math.sqrt(dx * dx + dy * dy) || 1;
+
+        if (10 > length) {
+          if (0.95 < rand()) {
+            u.q = ~~(rand() * heartPointsCount);
+          } else {
+            if (0.99 < rand()) {
+              u.D *= -1;
+            }
+            u.q += u.D;
+            u.q %= heartPointsCount;
+            if (0 > u.q) {
+              u.q += heartPointsCount;
+            }
+          }
+        }
+
+        u.vx += (-dx / length) * u.speed;
+        u.vy += (-dy / length) * u.speed;
+        u.trace[0].x += u.vx;
+        u.trace[0].y += u.vy;
+        u.vx *= u.force;
+        u.vy *= u.force;
+
+        for (let k = 0; k < u.trace.length - 1; k++) {
+          const T = u.trace[k];
+          const N = u.trace[k + 1];
+          N.x -= config.traceK * (N.x - T.x);
+          N.y -= config.traceK * (N.y - T.y);
+        }
+
+        ctx.fillStyle = u.f;
+        for (let k = 0; k < u.trace.length; k++) {
+          ctx.fillRect(u.trace[k].x, u.trace[k].y, u.R, u.R);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
